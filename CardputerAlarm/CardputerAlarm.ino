@@ -266,7 +266,7 @@ void draw() {
   int W = canvas.width(), H = canvas.height();
 
   switch (state) {
-    case DISARMED:    title = "DISARMED"; col = GREEN;  hint = "PIN+Enter = arm  S = mute"; break;
+    case DISARMED:    title = "DISARMED"; col = GREEN;  hint = "PIN+Enter = arm  S = mute  U = sonar"; break;
     case EXIT_DELAY:  title = "ARMING";   col = YELLOW; hint = "Leave now";
                       big = String((EXIT_DELAY_MS - (now - stateSince)) / 1000 + 1) + "s"; break;
     case ARMED:       title = "ARMED";    col = RED;    hint = "PIN+Enter = disarm"; break;
@@ -323,17 +323,17 @@ void draw() {
     canvas.drawString(stars, W / 2, 84);
   }
 
-  // small bottom line: hint left, baseline + WiFi + battery right
-  canvas.setTextSize(1);
+  // two small bottom lines: status (WiFi left, mute + battery right), then key hint
+  canvas.setTextSize(1);                       // 6x8 px per char
   canvas.setTextDatum(bottom_left);
-  canvas.setTextColor(LIGHTGREY);
-  canvas.drawString(hint, 4, H - 4);
+  canvas.setTextColor(wifiOk ? GREEN : RED);
+  canvas.drawString(wifiReason(), 4, H - 16);
   String right = String(silent ? "MUTE  " : "") + "Batt " + String(M5Cardputer.Power.getBatteryLevel()) + "%";
   canvas.setTextDatum(bottom_right);
-  canvas.drawString(right, W - 4, H - 4);
-  int rw = canvas.textWidth(right);
-  canvas.setTextColor(wifiOk ? GREEN : RED);
-  canvas.drawString(wifiReason(), W - 4 - rw, H - 4);
+  canvas.setTextColor(LIGHTGREY);
+  canvas.drawString(right, W - 4, H - 16);
+  canvas.setTextDatum(bottom_left);
+  canvas.drawString(hint, 4, H - 4);
 
   // flash message (wrong PIN, armed...)
   if (now < flashUntil) {
