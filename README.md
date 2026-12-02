@@ -67,14 +67,16 @@ Keep the Cardputer on USB power for permanent use – the internal battery won't
 | ENTRY | 20 s to type PIN, beeps every second |
 | ALARM | Pushover emergency alert + local siren until PIN entered |
 
-PIN + Enter disarms at any time; `Del` = backspace. After disarming an alarm a
+PIN + Enter disarms at any time; `Del` = backspace. While disarmed, `S` toggles mute and
+`U` toggles the ultrasonic sensor (off = PIR alone triggers; distance shows `OFF`). Both
+settings are saved in flash. After disarming an alarm a
 "disarmed" notification is sent.
 
 Tunables at the top of the sketch: `EXIT_DELAY_MS`, `ENTRY_DELAY_MS` (0 = instant),
-`SONAR_DELTA_CM`, `USE_SONAR` (false = PIR only), `LOCAL_SIREN`.
+`SONAR_DELTA_CM`, `USE_SONAR` / `LOCAL_SIREN` (first-boot defaults; `U` / `S` change them later).
 
 ## Troubleshooting
 
-- **Dist shows `--`** – check Echo divider and 5 V supply; or set `USE_SONAR = false`.
+- **Dist shows `--`** – check Echo divider and 5 V supply; or press `U` (while disarmed) to run PIR only.
 - **PIR never 1** – check green wire is on EXT pin 3 (G4) and red on pin 6 (5VOUT).
 - **No push** – check Wi-Fi status on screen, token/user in `secrets.h`; failed sends retry every 10 s.

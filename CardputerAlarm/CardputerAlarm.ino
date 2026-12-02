@@ -36,7 +36,7 @@
 const int  PIN_PIR   = 4;      // EXT pin 3 (G4)
 const int  PIN_TRIG  = 5;      // EXT pin 13 (G5)
 const int  PIN_ECHO  = 6;      // EXT pin 5 (G6) - via 10k/20k divider (HY-SRF05 Echo is 5V)
-const bool USE_SONAR   = true; // false = PIR alone triggers
+const bool USE_SONAR   = true; // default sonar setting on first boot (U key toggles later)
 const bool LOCAL_SIREN = true; // default sound setting on first boot (S key toggles later)
 
 const uint32_t EXIT_DELAY_MS  = 60000; // time to leave; also covers PIR warm-up
@@ -62,6 +62,7 @@ long     lastCm = -1;
 long     triggerCm = -1;
 Preferences prefs;
 bool silent = !LOCAL_SIREN;   // runtime: S key toggles (when disarmed), saved in flash
+bool useSonar = USE_SONAR;    // runtime: U key toggles (when disarmed), saved in flash; false = PIR alone triggers
 
 uint32_t lastBeep = 0, lastDraw = 0, lastSonarPoll = 0, lastWifiCheck = 0;
 
@@ -194,7 +195,7 @@ void goAlarm() {
   motionCount = 0;
   lastFollowUp = millis();
   String m = "Motion detected!";
-  if (USE_SONAR && triggerCm > 0)
+  if (useSonar && triggerCm > 0)
     m += " Distance " + (baselineCm > 0 ? String(baselineCm) : String("none")) +
          " -> " + String(triggerCm) + " cm";
   m += " | Batt " + String(M5Cardputer.Power.getBatteryLevel()) + "%";
@@ -233,6 +234,12 @@ void handleKeys() {
       silent = !silent;
       prefs.putBool("silent", silent);
       flash(silent ? "Silent ON" : "Silent OFF");
+    }
+    if ((c == 'u' || c == 'U') && state == DISARMED) {   // toggle ultrasonic confirmation
+      useSonar = !useSonar;
+      prefs.putBool("sonar", useSonar);
+      lastCm = -1;
+      flash(useSonar ? "Sonar ON" : "Sonar OFF");
     }
   }
   if (ks.del && pinBuf.length()) pinBuf.remove(pinBuf.length() - 1);
@@ -299,7 +306,9 @@ void draw() {
   canvas.setTextDatum(top_right);
   canvas.setTextColor(WHITE);
   String dist = (lastCm > 0 ? String(lastCm) : String("--"));
-  if (state != DISARMED && state != EXIT_DELAY)          // baseline exists once armed
+  if (!useSonar)
+    dist = "OFF";
+  else if (state != DISARMED && state != EXIT_DELAY)     // baseline exists once armed
     dist += "/" + (baselineCm > 0 ? String(baselineCm) : String("--"));
   else
     dist += "cm";
@@ -342,10 +351,15 @@ void draw() {
 void setup() {
   auto cfg = M5.config();
   M5Cardputer.begin(cfg, true);
+  // Landscape. M5GFX >= 0.3 builds the Cardputer's landscape offset into the panel
+  // (rotation 0 = landscape); older versions needed setRotation(1). Handle both.
   M5Cardputer.Display.setRotation(1);
+  if (M5Cardputer.Display.width() < M5Cardputer.Display.height())
+    M5Cardputer.Display.setRotation(0);
   M5Cardputer.Speaker.setVolume(200);
   prefs.begin("alarm", false);
   silent = prefs.getBool("silent", !LOCAL_SIREN);
+  useSonar = prefs.getBool("sonar", USE_SONAR);
   canvas.createSprite(M5Cardputer.Display.width(), M5Cardputer.Display.height());
 
   pinMode(PIN_PIR, INPUT_PULLDOWN);
@@ -374,7 +388,7 @@ void loop() {
 
     case EXIT_DELAY:
       if (now - stateSince >= EXIT_DELAY_MS) {
-        baselineCm = USE_SONAR ? readCmMedian() : -1;
+        baselineCm = useSonar ? readCmMedian() : -1;
         setState(ARMED);
         if (!silent) M5Cardputer.Speaker.tone(2500, 300);
         queueNotify("Alarm armed", -1);
@@ -384,7 +398,7 @@ void loop() {
     case ARMED:
       if (pir) confirmUntil = now + 2000;   // keep confirm window open while PIR is high
       if (confirmUntil && now < confirmUntil) {
-        if (!USE_SONAR || sonarChanged()) triggerIntrusion();
+        if (!useSonar || sonarChanged()) triggerIntrusion();
       } else {
         confirmUntil = 0;
       }
@@ -405,7 +419,7 @@ void loop() {
           lastFollowUp = now;
           String m = "Still motion! " + String(motionCount) + "x since alarm, " +
                      String((now - stateSince) / 60000) + " min ago";
-          if (USE_SONAR && lastCm > 0) m += ", dist " + String(lastCm) + " cm";
+          if (useSonar && lastCm > 0) m += ", dist " + String(lastCm) + " cm";
           queueNotify(m, 1);                  // high priority, no repeats
         }
       }
@@ -418,7 +432,7 @@ void loop() {
   pirLast = pir;
 
   // live distance readout (handy for aiming the sensor) when not confirming
-  if (USE_SONAR && confirmUntil == 0 && now - lastSonarPoll > 1000) {
+  if (useSonar && confirmUntil == 0 && now - lastSonarPoll > 1000) {
     lastSonarPoll = now;
     lastCm = readCmOnce();
   }
